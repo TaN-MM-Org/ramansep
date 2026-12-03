@@ -27,7 +27,7 @@ import pytest
 import ramansep as rs
 from ramansep.bayesian import _grid_laplacian, _path_laplacian
 
-K3 = np.array([[-2.3, 1.1], [-0.9, -1.7], [0.4, 2.2]])   # README ex. 5
+K3 = np.array([[-2.3, 1.1], [-0.9, -1.7], [0.4, 2.2]])   # docs ex. 5
 SIG3 = np.array([0.03, 0.05, 0.02])
 R3 = np.array([[1.0, 0.4, 0.1],
                [0.4, 1.0, -0.3],
@@ -162,7 +162,7 @@ KT = np.array([[-2.1, -0.8, -0.011],
                [-1.0, -2.3, -0.016],
                [-3.2, -0.4, -0.007],
                [-0.6, -1.1, -0.021],
-               [-1.5, -0.3, -0.012]])     # illustrative, as README ex. 10
+               [-1.5, -0.3, -0.012]])     # illustrative, as docs ex. 10
 
 
 def test_three_cause_infinite_sigma_leaves_the_mode_out():
@@ -546,7 +546,7 @@ def test_choose_smoothing_finds_the_maximum_and_reports_bounds():
 # Added: design_references for the calibration with a fitted offset
 
 
-EPS7 = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.0, 0.0, 0.25])  # README 7
+EPS7 = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.0, 0.0, 0.25])  # docs 7
 RHO7 = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.4, 0.8, 0.8])
 
 
@@ -557,7 +557,7 @@ def _offset_det(idx):
 
 
 def test_design_references_with_a_fitted_offset():
-    """On the candidates of README example 7, the greedy picks for the
+    """On the candidates of docs example 7, the greedy picks for the
     offset fit equal the best subset found by an exhaustive search over
     all subsets (smallest determinant of the planned lever-arm
     covariance), for 3 to 6 picks; the picks made for the through-origin

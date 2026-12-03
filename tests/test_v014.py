@@ -24,6 +24,7 @@ and seeded Monte Carlo.
 Tutorials: both scripts under examples/ run and print the numbers
 pasted in the README.
 """
+import pathlib
 import os
 import re
 import subprocess
@@ -773,8 +774,9 @@ def _docstring_output(name):
 def test_tutorials_print_what_their_docstrings_and_the_readme_show(name):
     out = _run_tutorial(name)
     assert out == _docstring_output(name)
-    with open(os.path.join(ROOT, "README.md"), encoding="utf-8") as fh:
-        readme = fh.read()
+    readme = "".join(pathlib.Path(p).read_text(encoding="utf-8") for p in [
+        pathlib.Path(ROOT) / "README.md",
+        *sorted((pathlib.Path(ROOT) / "docs").glob("*.md"))])
     assert out in readme
 
 

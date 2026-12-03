@@ -127,7 +127,7 @@ def test_bayesian_map_does_not_depend_on_the_density_unit():
 def test_bayesian_unchanged_path_for_well_scaled_matrices():
     """Columns within 2^10 of each other in scale take the 0.14 code
     path; its result equals the independent dense solve (tolerance as
-    above). The lever arms of README example 5 and of the MoS2 sets are
+    above). The lever arms of docs example 5 and of the MoS2 sets are
     such matrices."""
     shifts = _shift_map(seed=3)
     h, w = shifts.shape[1:]
