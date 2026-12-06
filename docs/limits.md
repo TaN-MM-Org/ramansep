@@ -156,11 +156,12 @@
   tail of the other peak can shift a fitted center (by 0.08 cm^-1 in
   example 13; the round-trip test allows 5e-3 cm^-1). `joint=True`
   removes this, provided no third peak lies anywhere from the lower
-  edge of the first window to the upper edge of the second; it fits
-  Lorentzians only. A joint Voigt fit is not included yet: it would need
-  its own checks (exact derivatives, recovery of noiseless peaks, error
-  bars against seeded repeats), which have not been done. The two
-  fitted centers are
+  edge of the first window to the upper edge of the second. Since 0.18.0
+  it fits two Voigt peaks as well (`profile="voigt"`, example 22), but
+  only in `fit_two_modes`: `fit_map` fits Lorentzians, so a Voigt map
+  needs `fit_two_modes` in a loop over the pixels, and the separate
+  window fits of `profile="voigt"` take a constant baseline only. The
+  two fitted centers are
   then correlated; pass that correlation to the inversion with
   `shift_correlation` (two modes since 0.14.0; `MultiModeModel`,
   `ThreeCauseModel` and `multimode_with_calibration` since 0.16.0). The

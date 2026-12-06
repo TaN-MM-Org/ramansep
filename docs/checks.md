@@ -1,6 +1,6 @@
 # How the results are checked
 
-177 automated tests run on every push and pull request, on Python 3.9,
+182 automated tests run on every push and pull request, on Python 3.9,
 3.10, 3.11, 3.12, 3.13 and 3.14, and once more on Python 3.9 with the
 oldest NumPy (1.22.0) and SciPy (1.8.0) the package allows. The
 numerical checks compare the package with an independent calculation,
@@ -428,6 +428,22 @@ parts, NumPy's own defaults apply, and these are listed too:
   sigmas of an 80 x 80 map are refused. Since 0.17.0 that refusal
   applies only where they need one sparse solve per unknown, so the
   test now asks for them with per-pixel sigmas.
+
+**New in 0.18.0** (`tests/test_v018.py`, 5 tests)
+
+- Joint Voigt fit: its exact derivatives match central finite
+  differences to 1e-6 of the largest derivative, with both baselines.
+  On a noiseless pair 19 cm^-1 apart it recovers both centers to
+  1e-8 cm^-1, the widths to 1e-7, the heights to 1e-5 and the slope to
+  1e-8, where separate Voigt window fits and a joint Lorentzian fit are
+  each off by more than 0.01 cm^-1 (0.024 and 0.023 in example 22). On
+  300 seeded noisy spectra of a pair 8 cm^-1 apart, the scatter of each
+  fitted center is within 0.85 to 1.2 times the reported error bar,
+  the mean error is below 4 of its standard errors, and the measured
+  correlation of the centers is within 0.12 of the reported one
+  (whose size is above 0.1). With shot noise (200 seeded spectra) the
+  scatter is more than 1.2 times the `noise="constant"` error bar and
+  within 0.85 to 1.2 times the `noise="varying"` one.
 
 ## Corrections in earlier versions
 

@@ -1,7 +1,7 @@
 # Examples
 
 Each example below runs as written, and the output shown is what it
-printed with ramansep 0.17.0. Unless a value is said to come from a
+printed with ramansep 0.17.0 (example 22: 0.18.0). Unless a value is said to come from a
 cited source, it is an illustrative value chosen for the example. The
 repository also has a longer demo, `examples/synthetic_map.py`, that
 inverts a noisy synthetic 128 x 128 map and plots it with matplotlib,
@@ -1084,3 +1084,45 @@ about 40 % larger. The error bars of both runs are larger than the
 actual error on this map, because the truth is smoother than a
 typical field of the prior; they are the error bars of the Bayesian
 model, not a promise about one map.
+
+## 22. Two overlapping Voigt peaks
+
+```python
+import numpy as np
+import ramansep as rs
+from ramansep.fitting import voigt
+
+# Two overlapping peaks whose shape is a Voigt profile (a Lorentzian
+# broadened by a Gaussian instrument response; illustrative widths),
+# at known positions 385 and 404 cm^-1, no noise.
+x = np.linspace(360.0, 430.0, 561)
+y = (voigt(x, 385.0, 1.5, 1.2, 1000.0) + voigt(x, 404.0, 1.3, 1.5, 1500.0)
+     + 50.0)
+win1, win2 = (370, 394), (396, 420)
+for label, kw in (("Voigt, separate windows", dict(profile="voigt")),
+                  ("Lorentzian, joint", dict(joint=True)),
+                  ("Voigt, joint", dict(profile="voigt", joint=True))):
+    dw1, dw2, s1, s2, f1, f2 = rs.fit_two_modes(x, y, win1, win2, ref1=385.0,
+                                                ref2=404.0, **kw)
+    print(f"{label:24s}: dw1 {dw1:+.4f}  dw2 {dw2:+.4f} cm^-1")
+print(f"joint Voigt widths of peak 1: Gaussian FWHM {f1.gaussian_fwhm:.3f}, "
+      f"Lorentzian FWHM {f1.lorentzian_fwhm:.3f} cm^-1")
+```
+
+```
+Voigt, separate windows : dw1 +0.0239  dw2 -0.0080 cm^-1
+Lorentzian, joint       : dw1 -0.0227  dw2 +0.0138 cm^-1
+Voigt, joint            : dw1 +0.0000  dw2 +0.0000 cm^-1
+joint Voigt widths of peak 1: Gaussian FWHM 3.532, Lorentzian FWHM 2.400 cm^-1
+```
+
+When the instrument response broadens the peaks, their shape is a
+Voigt profile, and two overlapping peaks need both fixes at once: the
+right shape and a joint fit. Fitted alone in its window, each Voigt
+peak is pulled by the other's tail; fitted jointly as Lorentzians, the
+wrong shape pulls the centers the other way. With `profile="voigt"` and
+`joint=True` (new in 0.18.0) both peaks are fitted together as Voigt
+profiles on a shared baseline (constant or `baseline="linear"`), and
+the centers come out exact on noiseless data. The fit reports the
+correlation of the two centers (`center_correlation`) and takes
+`noise="varying"` for shot noise, as the joint Lorentzian fit does.

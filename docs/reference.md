@@ -73,9 +73,12 @@ and conventions.
   `scipy.special.wofz`), normalized to peak height. `fit_voigt` takes
   `noise="varying"` since 0.16.0.
 - `fit_two_modes(x, y, window1, window2, ref1, ref2, baseline,
-  joint=False, noise="constant")`: fits both peaks, each in its own
-  non-overlapping window, or with `joint=True` both together (example
-  13), and returns `(dw1, dw2, sigma1, sigma2, fit1, fit2)`.
+  joint=False, noise="constant", profile="lorentzian")`: fits both
+  peaks, each in its own non-overlapping window, or with `joint=True`
+  both together (example 13), and returns `(dw1, dw2, sigma1, sigma2,
+  fit1, fit2)`. `profile="voigt"` (new in 0.18.0) fits Voigt peaks,
+  jointly too (example 22); the fits are then `VoigtFit`s, which carry
+  `slope`, `slope_sigma` and `center_correlation` like `PeakFit`.
 - `fit_map(..., joint=False, min_snr=None, fwhm_range=None,
   noise="constant")`, `MapFitResult`, `MASK_REASONS`: the same at
   every pixel of a cube, with masking of failed pixels and a per-pixel
