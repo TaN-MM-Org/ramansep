@@ -341,7 +341,7 @@ def _check_references(ref1, ref2):
 
 def fit_two_modes(x, y, window1, window2, ref1: float, ref2: float,
                   baseline: str = "constant", joint: bool = False,
-                  noise: str = "constant"
+                  noise: str = "constant", profile: str = "lorentzian"
                   ) -> tuple[float, float, float, float, PeakFit, PeakFit]:
     """Fit both modes of a spectrum and return inversion-ready shifts.
 
@@ -372,6 +372,12 @@ def fit_two_modes(x, y, window1, window2, ref1: float, ref2: float,
         `fit_lorentzian` and used by the joint fit as well (new in
         v0.14): "varying" gives error bars that stay right when the
         noise level changes along the spectrum, as shot noise does.
+    profile : "lorentzian" (default) or "voigt" (new in v0.18). With
+        "voigt" each window is fitted by `fit_voigt` (constant baseline
+        only), and with `joint=True` the two Voigt peaks are then fitted
+        together on a shared constant or linear baseline, as the joint
+        Lorentzian fit is (same damping rule, analytic Jacobian, the
+        same two covariance choices). The fits are then `VoigtFit`s.
 
     Returns (dw1, dw2, sigma1, sigma2, fit1, fit2): the two peak shifts
     relative to the references, their 1-sigma uncertainties, and the two
@@ -385,6 +391,23 @@ def fit_two_modes(x, y, window1, window2, ref1: float, ref2: float,
     w1, w2 = _check_two_mode_setup(x, window1, window2, baseline)
     ref1, ref2 = _check_references(ref1, ref2)
     _check_noise(noise)
+    if profile not in ("lorentzian", "voigt"):
+        raise ValueError('profile must be "lorentzian" or "voigt"')
+    if profile == "voigt":
+        if baseline == "linear" and not joint:
+            raise ValueError("a linear baseline with Voigt peaks needs "
+                             "joint=True (fit_voigt fits a constant "
+                             "baseline)")
+        fits = []
+        for lo, hi in (w1, w2):
+            m = (x >= lo) & (x <= hi)
+            fits.append(fit_voigt(x[m], y[m], noise=noise))
+        fit1, fit2 = fits
+        if joint:
+            fit1, fit2 = _fit_two_voigts_joint(x, y, w1, w2, baseline,
+                                               fit1, fit2, noise=noise)
+        return (fit1.center - float(ref1), fit2.center - float(ref2),
+                fit1.center_sigma, fit2.center_sigma, fit1, fit2)
     fits = []
     for lo, hi in (w1, w2):
         m = (x >= lo) & (x <= hi)
@@ -800,6 +823,9 @@ class VoigtFit:
     half-width; the derived widths gaussian_fwhm = 2 sqrt(2 ln 2) sigma
     and lorentzian_fwhm = 2 gamma are exact definitional conversions.
     amplitude is the peak height above offset, as in `fit_lorentzian`.
+    slope, slope_sigma, center_correlation : set by the joint fit of two
+    Voigt peaks (`fit_two_modes(..., profile="voigt", joint=True)`, new
+    in v0.18), as in `PeakFit`; defaults otherwise.
     """
 
     center: float
@@ -817,6 +843,9 @@ class VoigtFit:
     residual_rms: float
     n_iter: int
     converged: bool
+    slope: float = 0.0
+    slope_sigma: float = float("nan")
+    center_correlation: float = float("nan")
 
 
 def voigt(x, center, sigma, gamma, amplitude, offset=0.0):
@@ -966,3 +995,120 @@ def fit_voigt(x, y, p0=None, max_iter=300, tol=1e-12,
         residual_rms=float(np.sqrt(cost / x.size)),
         n_iter=it, converged=converged,
     )
+
+
+# ----------------------------------------------------------------------
+# Joint fit of two overlapping Voigt peaks (new in v0.18).
+
+def _two_voigts_model_and_jacobian(x, p, x0, lin):
+    """Two Voigt peaks on a shared baseline. Parameters (c1, s1, g1, A1,
+    c2, s2, g2, A2, b[, m]); each peak's columns are those of
+    `_voigt_model_and_jacobian` (offset column dropped), the slope term
+    is m (x - x0) with x0 fixed."""
+    npar = 10 if lin else 9
+    J = np.empty((x.size, npar))
+    y = np.full(x.size, p[8])
+    for k in range(2):
+        yk, Jk = _voigt_model_and_jacobian(
+            x, np.r_[p[4 * k:4 * k + 4], 0.0])
+        y = y + yk
+        J[:, 4 * k:4 * k + 4] = Jk[:, :4]
+    J[:, 8] = 1.0
+    if lin:
+        y = y + p[9] * (x - x0)
+        J[:, 9] = x - x0
+    return y, J
+
+
+def _fit_two_voigts_joint(x, y, w1, w2, baseline, start1, start2,
+                          max_iter=300, tol=1e-12, noise="constant"):
+    """Levenberg-Marquardt fit of two Voigt peaks plus a shared baseline
+    on the span covering both windows, with the damping rule, stopping
+    tests and covariance of `_fit_two_lorentzians_joint`. Returns two
+    `VoigtFit`s (mode 1, mode 2)."""
+    lin = baseline == "linear"
+    npar = 10 if lin else 9
+    lo = min(w1[0], w2[0])
+    hi = max(w1[1], w2[1])
+    sel = (x >= lo) & (x <= hi)
+    xs, ys = x[sel], y[sel]
+    x0 = float(xs.mean())
+    b0 = min(start1.offset, start2.offset)
+    p = np.array([start1.center, start1.sigma, start1.gamma,
+                  start1.amplitude, start2.center, start2.sigma,
+                  start2.gamma, start2.amplitude, b0]
+                 + ([0.0] if lin else []), dtype=float)
+    widths = [1, 2, 5, 6]
+
+    def mj(pv):
+        return _two_voigts_model_and_jacobian(xs, pv, x0, lin)
+
+    lam = 1e-3
+    yfit, J = mj(p)
+    r = ys - yfit
+    cost = float(r @ r)
+    converged = False
+    it = 0
+    for it in range(1, max_iter + 1):
+        JTJ = J.T @ J
+        g = J.T @ r
+        try:
+            step = np.linalg.solve(JTJ + lam * np.diag(np.diag(JTJ)), g)
+        except np.linalg.LinAlgError:            # pragma: no cover
+            lam *= 10.0
+            continue
+        p_new = p + step
+        p_new[widths] = np.abs(p_new[widths])    # width signs are gauges
+        if p_new[1] == 0.0 or p_new[5] == 0.0:   # pragma: no cover
+            lam *= 10.0
+            continue
+        y_new, J_new = mj(p_new)
+        r_new = ys - y_new
+        cost_new = float(r_new @ r_new)
+        if cost_new < cost:
+            rel = (cost - cost_new) / max(cost, 1e-300)
+            p, r, J, cost = p_new, r_new, J_new, cost_new
+            lam = max(lam / 10.0, 1e-12)
+            if rel < tol:
+                converged = True
+                break
+        else:
+            lam *= 10.0
+            if lam > 1e12:
+                converged = True                 # stuck at a minimum
+                break
+
+    dof = xs.size - npar
+    if dof < 1:
+        raise ValueError("the joint fit span holds too few points")
+    s2 = cost / dof
+    try:
+        if noise == "varying":
+            cov = _sandwich(J, r, np.linalg.inv(J.T @ J))
+        else:
+            cov = s2 * np.linalg.inv(J.T @ J)
+        sig = np.sqrt(np.maximum(np.diag(cov), 0.0))
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rho = float(cov[0, 4] / (sig[0] * sig[4]))
+    except np.linalg.LinAlgError:                # pragma: no cover
+        sig = np.full(npar, np.nan)
+        rho = float("nan")
+    rms = float(np.sqrt(cost / xs.size))
+    k8 = 2.0 * np.sqrt(2.0 * np.log(2.0))
+    out = []
+    for k in range(2):
+        c, sg, gm, A = p[4 * k:4 * k + 4]
+        out.append(VoigtFit(
+            center=float(c), sigma=float(sg), gamma=float(gm),
+            amplitude=float(A), offset=float(p[8]),
+            center_sigma=float(sig[4 * k]),
+            sigma_sigma=float(sig[4 * k + 1]),
+            gamma_sigma=float(sig[4 * k + 2]),
+            amplitude_sigma=float(sig[4 * k + 3]),
+            offset_sigma=float(sig[8]),
+            gaussian_fwhm=float(k8 * sg), lorentzian_fwhm=float(2.0 * gm),
+            residual_rms=rms, n_iter=it, converged=converged,
+            slope=float(p[9]) if lin else 0.0,
+            slope_sigma=float(sig[9]) if lin else float("nan"),
+            center_correlation=rho))
+    return out[0], out[1]
