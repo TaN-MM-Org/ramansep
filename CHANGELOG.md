@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.18.0 (2026-12-06)
+
+The joint fit of two overlapping Voigt peaks, which the limits listed as
+missing. Every earlier result is unchanged.
+
+### Added
+
+- `fit_two_modes(..., profile="voigt")`: Voigt peaks, each in its own
+  window (`fit_voigt`), or with `joint=True` both together on a shared
+  constant or linear baseline, with the analytic Faddeeva-function
+  Jacobian, the damping rule and stopping tests of the joint Lorentzian
+  fit, and its two covariance choices (`noise="constant"` or
+  `"varying"`). `VoigtFit` gains `slope`, `slope_sigma` and
+  `center_correlation` (defaults keep earlier results). On the
+  noiseless pair of example 22 the centers come out exact, where the
+  separate Voigt fits are off by 0.024 cm^-1 and a joint Lorentzian fit
+  by 0.023 cm^-1.
+- Example 22; 5 new tests (182 in all).
+
 ## 0.17.1 (2026-12-03)
 
 Documentation only: no code, results or printed output changed.
